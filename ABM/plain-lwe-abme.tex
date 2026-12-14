@@ -1,0 +1,309 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm,top=23mm,bottom=23mm,headheight=14pt]{geometry}
+\usepackage{mathpazo,amsmath,amssymb,booktabs,microtype,xcolor,fancyhdr,titlesec,enumitem}
+\usepackage[colorlinks=true,urlcolor=teal,linkcolor=teal,citecolor=teal,pdftitle={All-but-many encryption from plain LWE}]{hyperref}
+\definecolor{ink}{HTML}{143C53}
+\definecolor{accent}{HTML}{006C69}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\sffamily\color{ink}FORWARDING CIPHERTEXTS}\fancyhead[R]{\small\sffamily\color{ink}Research note\quad /\quad December 2026}
+\fancyfoot[L]{\small\sffamily\color{ink}All-but-many encryption from plain LWE}\fancyfoot[R]{\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{.65em}{}
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+\setlength\parindent{0pt}\setlength\parskip{5pt plus 1pt minus 1pt}
+\setlength\abovedisplayskip{5pt}\setlength\belowdisplayskip{5pt}
+\newcommand{\head}[1]{\textbf{\color{accent}#1.}\enspace}
+\newcommand{\Z}{\mathbb Z}\newcommand{\F}{\mathbb F}
+\newcommand{\U}{\mathsf U}\newcommand{\Enc}{\mathsf{Enc}}\newcommand{\Sim}{\mathsf{Sim}}\newcommand{\Dec}{\mathsf{Dec}}\newcommand{\Spl}{\mathsf{Spl}}
+\newcommand{\negl}{\mathsf{negl}}\newcommand{\dig}{\mathsf{dig}}
+\newcommand{\ord}{\mathsf{Ord}}\newcommand{\bad}{\mathsf{Bad}}
+\newcommand{\bits}{\mathsf{bits}}\newcommand{\prf}{\mathsf{PRF}}
+\newcommand{\ps}[1]{\left[#1\right]}
+\newcommand{\ep}[1]{\href{https://eprint.iacr.org/#1}{ePrint #1}}
+\newcommand{\sm}{\smallskip}
+\setlist{nosep,leftmargin=1.6em,itemsep=4pt}
+\raggedbottom
+\begin{document}
+{\fontsize{22}{26}\selectfont\bfseries\color{ink} All-but-many encryption from plain LWE\par}
+{\large\itshape No homomorphic evaluation of a secret PRF circuit\par}
+\medskip
+We give a standard-model construction with polynomial modulus. For a payload of
+$\Theta(n\log n)$ bits it has constant ciphertext expansion. With schoolbook matrix arithmetic, encryption costs $\widetilde O(n^3)$ operations and the public key occupies $\widetilde O(n^3)$ bits. The large key limits practical use. Sections~\ref{sec:shared} and~\ref{sec:rom} reduce the transmitted key under additional setup assumptions. Section~\ref{sec:cost} gives exact sizes and a tradeoff for shorter keys.
+
+\head{Idea} Each ciphertext carries a tag containing $y\in\Z_q^L$. A secret function $F$ has a public feature vector $v(x)$ and a secret matrix $S$ such that
+\[
+                    F(x) = S v(x) + \eta(x)\pmod q,
+                 \qquad \|\eta(x)\|_\infty\le E_* .
+\]
+The sampler makes $y=F(x)$. An ordinary sender chooses $y$ uniformly. Decryption yields a noisy copy of the $i$th polynomial share $a_i$ multiplied by $(Sv(x))_i-y_i$. A large multiplier is useful only if it separates \emph{all} possible shares. We erase positions that fail this test. On special tags the multipliers are so small that the simulator can absorb them into the encryption coins.
+
+\section{The interface and claim}
+Fujisaki's ABME~\cite{F} includes an algorithm that can open a previously generated ciphertext to a chosen message. We take the message as input to simulation, as in the project's \emph{Revisiting the Real-/Ideal-World Paradigm}, Section 6, Definitions 15 and 17. We use the tag interface of Hofheinz~\cite{H}. All security experiments below have classical queries.
+
+A key generator outputs $(pk,dk,tk)$. For an external label $t\in\{0,1\}^{\lambda}$, $\ord(t)$ samples the public tag component $u$ and $\Spl(tk,t)$ samples its special counterpart. The branch is $(t,u)$. Public encryption on a branch returns a body $c$ with coins $\pi$. The full ciphertext is $(u,c)$, with $t$ supplied separately. Opening verification recomputes encryption. Branch sets are defined for the generated key tuple.
+\begin{enumerate}
+\item \textbf{Extraction.} On every good branch, for \emph{every} message and admissible coins, deterministic decryption recovers the message. An ordinary branch is good except with negligible probability.
+\item \textbf{Simulation.} On every special branch the simulator returns a valid opening. Its body distribution is identical for all messages, for every fixed key and special tag. Given $pk$, an adversary adaptively submits $(t,\mu)$ and receives $(u,c,\pi)$. The two experiments use $\ord$ and honest encryption, or $\Spl$ and simulation, throughout. Their transcripts are computationally indistinguishable.
+\item \textbf{Evasiveness.} Given $pk$ and the simulated oracle above, the probability of outputting a bad branch with a previously unqueried label is negligible. Section~\ref{sec:strong} strengthens freshness to the entire pair $(t,u)$.
+\end{enumerate}
+\head{Claim} Decisional LWE suffices for all three properties. Ordinary encryption on special tags is statistically hiding. The simulator makes hiding exact. The confidentiality claim for ordinary encryption follows by switching to simulation, changing the message there, then switching back, with coins withheld. The experiments give no decryption oracle. They do not address changing only the body on an issued special branch.
+
+\newpage
+\section{A PRF with a public linear approximation}\label{sec:prf}
+Use $q=b^g=2^w$, with $b$ a power of two and $g\ge 3$. Set $m=ng$.
+Let $G=I_n\otimes(1,b,\ldots,b^{g-1})$. For $z\in\Z_q^n$, let $\dig(z)\in[0,b-1]^m$ be its canonical base-$b$ digits, so $G\dig(z)=z$. All boxes in this note are integer boxes. Write $|z|_q$ for centered magnitude modulo $q$.
+
+Assume standard decisional $\mathrm{LWE}_{n,q,\chi}$ with uniform secrets, polynomially many samples and an efficiently sampled error supported on $[-B,B]$. One may truncate a usual discrete Gaussian with negligible change. Independent secret rows on a common sample matrix follow by a row hybrid. We also use a private PRF to generate bounded errors, available from LWE via standard one-way functions and PRGs~\cite{R,HILL,GGM}. For example, the map $(A,s,e)\mapsto(A,As+e)$ is one-way under decisional LWE for sufficiently many samples. The union bound $q^n((2B+1)/q)^{\#\mathrm{samples}}$ makes a uniform right-hand side unlikely to have any bounded-error preimage.
+
+\head{Public evaluation} Choose independent uniform $A_0,A_1\in\Z_q^{n\times m}$.
+For strings of length at most $d$ define
+\[
+ v(\epsilon)=e_1\in\Z_q^n,\qquad
+ v(az)=A_a\dig(v(z))\quad(a\in\{0,1\}).
+\]
+This is one column of the right-spine construction of Banerjee and Peikert~\cite{BP}. The public algorithm scans from right to left, using one matrix--vector product per bit.
+
+\head{Secret evaluation} Choose $S\gets\Z_q^{L\times n}$ uniformly and an independent private PRF key $K$. For every nonempty prefix $p$ derive $E_p\in[-B,B]^{L\times m}$ by sampling $\chi$ entrywise using the PRF on the encoded prefix and entry indices. On inputs of fixed length $d\ge1$ put
+\begin{equation}
+ F(x)=Sv(x)+\sum_{x=pz,\ p\ne\epsilon}E_p\dig(v(z))\pmod q,
+ \qquad E_*=dm(b-1)B . \label{eq:prf}
+\end{equation}
+Thus $\eta(x)$ is the integer sum in~\eqref{eq:prf}. The noise is consistent across calls, including calls with a common prefix. Related noisy tree evaluations appear in Kim~\cite{Kim}. We prove the variant here directly.
+
+\head{Proof of pseudorandomness} Replace the private PRF by a random function. At the root, for $a=0,1$, replace $W_a=SA_a+E_a$ by independent uniform matrices. This is precisely matrix LWE on $[A_0\mid A_1]$. A query $az$ only uses the replaced matrix through $W_a\dig(v(z))$, plus descendant errors. Write a uniform replacement as $U_a+S_aG$ for independent uniform $U_a,S_a$ of the indicated dimensions. Its contribution becomes
+\[
+                 U_a\dig(v(z)) + S_a v(z).
+\]
+The first term is a mask that the reduction knows. The second starts an independent copy of the same experiment on the suffix, with all descendant errors still fresh.
+
+Expand only visited internal nodes in order of first visit. At the node being switched the reduction uses its LWE challenge for both children. Ancestor masks are known and other subtrees use independently sampled secrets or lazy errors. This takes at most $Qd$ node switches for $Q$ queries. At the last bit, each distinct leaf has an independent uniform matrix multiplied by $\dig(e_1)=e_1$, hence an independent uniform output even given the earlier masks. Repeat queries are consistent. This proves the claim without any rounding hybrid or superpolynomial noise ratio.
+
+\newpage
+\section{Encryption and extraction}\label{sec:scheme}
+Let $L$ be a positive multiple of four, $h=L/4$, and $p>L$ a prime. We use exact uniform draws from finite sets, implementable in expected polynomial time. We encode $h$ elements of $\F_p$ as the high $h$ coefficients of a polynomial of degree $<2h$. Choose its low $h$ coefficients uniformly. Evaluate at $1,\ldots,L$ to obtain $a_i\in[0,p-1]$. Any $2h$ shares determine the message, and any $h$ or fewer are jointly uniform independently of it, by the Vandermonde determinant~\cite{Shamir}.
+
+\head{Tags} In the basic version, $u=(\rho,y)$ with $\rho\gets\{0,1\}^{\lambda}$ uniform and $x=t\Vert\rho$, so $d=2\lambda$. Ordinary sampling draws $y\gets\Z_q^L$ uniformly. Special sampling sets $y=F(x)$. Section~\ref{sec:strong} changes only the tag mechanism and $d$.
+
+\head{Keys} Set $M=g(n+L)+2\lambda$. Generate the PRF keys of Section~\ref{sec:prf}. Choose independent uniform $U\in\Z_q^{n\times M}$, $T\in\Z_q^{L\times n}$, errors $E\gets\chi^{L\times M}$, and independent uniform $R_i\in[0,b-1]^{M\times m}$. With $J_i=(0^n,e_i)^{\mathsf T}$ denoting the column embedding in position $n+i$, publish $A_0,A_1$ and
+\[
+    P=\begin{pmatrix}U\\TU+E\end{pmatrix},\qquad
+    C_i=P R_i+J_i S_{i,:}G\quad(1\le i\le L).
+\]
+Here $S_{i,:}$ is a row. Set $dk=(T,S)$ and $tk=(S,K,(R_i)_i)$, augmented as needed for strong tags. The two keys are correlated and neither is given to the adversary.
+
+\head{Public encryption} For $f=\dig(v(x))$, form $D_i=C_i f-J_i y_i$. Independently choose $r_i\gets[0,W-1]^M$ and $z_i\gets[0,Z-1]$ for each share. Send
+\begin{equation}
+         c=P\sum_i r_i+\sum_i (J_i z_i+D_i a_i)\pmod q .\label{eq:enc}
+\end{equation}
+The coins are the low coefficients and all $r_i,z_i$. Verification checks their ranges and the equation. It can equivalently accept just the sum of the $r_i$ with each coordinate in $[0,L(W-1)]$, since every such sum has a valid decomposition.
+
+\head{Decryption} With $D=m(b-1)^2$, set $N=LMB\big(W-1+(p-1)D\big)+Z-1$. Compute $b'=(-T\mid I_L)c$ and $\delta=Sv(x)-y$. At position $i$ retain the unique $a\in[0,p-1]$ satisfying $|b'_i-\delta_i a|_q\le N$ if it exists, erasing ambiguous or empty positions. Interpolate from $2h$ retained symbols, rejecting if too few remain or additional retained symbols disagree. Return the high coefficients. Correctness follows from the identity
+\[
+ b'_i=\delta_i a_i + \left(E\sum_j(r_j+R_jf a_j)\right)_i+z_i\pmod q .
+\]
+The noise after $\delta_i a_i$ has magnitude at most $N$ for every admissible opening, since $0\le (R_jf)_k\le D$ and each entry of $E$ has magnitude at most $B$. Thus every retained symbol is correct. The next section shows when at least $2h$ symbols survive.
+\newpage
+\section{Why bad branches are hard to find}\label{sec:security}
+Set $\tau=N+(p-1)E_*$. Call a coordinate separated if
+\begin{equation}
+    |j(F(x)_i-y_i)|_q>2\tau\quad\text{for all }1\le j<p.\label{eq:sep}
+\end{equation}
+A branch is good if at least $2h$ coordinates are separated, and bad otherwise. Special tags are bad. Some other bad branches may still decrypt correctly.
+
+\head{Extraction} At a separated coordinate, $|j\delta_i|_q>2N$ for all such $j$ by the triangle inequality and~\eqref{eq:prf}. Distinct symbols therefore have disjoint decoding intervals. Section~\ref{sec:scheme} now proves extraction simultaneously for all messages and coins on every good branch.
+
+\head{Probability} For uniform $Y\in\Z_q$, $jY$ is uniform on the multiples of $\gcd(j,q)$. Hence $\Pr[|jY|_q\le 2\tau]\le(4\tau+p)/q$. Define
+\[
+  \beta=\frac{(p-1)(4\tau+p)}q,\qquad
+  \epsilon_{\rm bad}=\binom{L}{2h+1}\beta^{2h+1}.
+\]
+If either $F(x)$ or $y$ is uniform independently of the other, a union bound over $j$, then over sets of $2h+1$ failed coordinates, gives probability at most $\epsilon_{\rm bad}$. This proves ordinary correctness for the basic tags, even for a fixed key.
+
+\head{Hiding the linear approximation} We first justify the public key hybrid, including the use of nonbinary digits with composite modulus. If $P_0$ is uniform in $\Z_q^{a\times k}$, $k=ga+2\lambda$, and $r$ is uniform in $[0,b-1]^k$, then $(P_0,P_0r)$ is within
+\[
+ \epsilon_{a,k}=\frac12\left(q^a b^{-k}
+        +\sum_{j=1}^{\log_2 b-1}2^{-j(k-a)}\right)^{1/2}
+\]
+of independent uniforms. Indeed, for an independent $r'$, equality costs $b^{-k}$. Otherwise let $j$ be the minimum 2-adic valuation of the nonzero coordinates of $r-r'$. Divisibility by $2^j$ costs $2^{-jk}$ and the conditional collision probability over $P_0$ is $(2^j/q)^a$. Sum and apply Cauchy--Schwarz to the conditional collision probability, subtracting $q^{-a}$. Independent columns cost at most the sum of their distances.
+
+Replace $P$ by uniform by $L$ LWE hybrids, then each $P R_i$ by independent uniform columns at cost at most $Lm\epsilon_{n+L,M}$. Adding $J_iS_{i,:}G$ preserves uniformity. This works even when the reduction knows $S,K$ and evaluates~\eqref{eq:sep}. It would fail if we had to give out $T$.
+
+\head{Basic tags} We can now replace $F$ by a random function. For evasiveness the reduction tests~\eqref{eq:sep} with one final oracle query. A fresh label gives a fresh input and success at most $\epsilon_{\rm bad}$. For tag indistinguishability, random-function answers are independent uniforms except for repeated inputs, with probability at most $\binom Q2 2^{-\lambda}$ in $Q$ calls. Reverse the public key hybrids for the ordinary experiment. Section~\ref{sec:sim} explains why this proof also covers disclosed coins.
+
+\head{Basic reduction costs} Write $\alpha$ for the scalar LWE advantage at the required resources, $\xi=L\alpha+Lm\epsilon_{n+L,M}$, and $\varphi(Q)$ for the PRF advantage on $Q$ inputs. Section~\ref{sec:prf} bounds $\varphi(Q)$ by the private PRF advantage plus $QdL\alpha$. With $Q$ samples the simulation distance is at most $Q\epsilon_{\rm sim}+2\xi+\varphi(Q)+\binom Q2 2^{-\lambda}$. The forgery probability is at most $Q\epsilon_{\rm sim}+\xi+\varphi(Q+1)+\epsilon_{\rm bad}$.
+
+\newpage
+\section{Exact hiding with valid openings}\label{sec:sim}
+Set $\gamma\ge256$, taking $W$ and $Z$ to be the smallest powers of two at least $\gamma p M D$ and $\gamma p\max(1,E_*)$, respectively. On a special tag,
+\[
+      D_i=P R_i f - J_i\eta_i(x).
+\]
+In particular, the vector $s_i=(R_i f,-\eta_i(x))\in\Z^{M+1}$ translates the coins for share $i$. Write $\mathcal B=[0,W-1]^M\times[0,Z-1]$, and put
+\[
+   w_i=(r_i,z_i)+s_i a_i,\qquad
+   \mathcal I_i=\bigcap_{a=0}^{p-1}(\mathcal B+s_i a).
+\]
+The body is $\sum_i [P\mid J_i]w_i$ modulo $q$. All intersections are efficiently computable boxes, since in each coordinate the extreme translates occur at $0$ and $p-1$.
+
+\head{A coin sample exposes at most a few shares} For fixed shares, $w_i$ is uniform on its translated box. Mark $i$ if $w_i\notin\mathcal I_i$. The marks are independent, with probabilities independent of the shares. Indeed, for every $a_i$,
+\[
+ \Pr[i\text{ marked}]=1-\frac{|\mathcal I_i|}{|\mathcal B|}
+ \le (p-1)\left(\frac{M D}{W}+\frac{E_*}{Z}\right)\le \frac2\gamma.
+\]
+Write $\mathcal J$ for the set of marks. Conditional on $\mathcal J$, every unmarked $w_i$ is uniform in $\mathcal I_i$ independently of the shares, and the remaining $w_i$ depend only on $a_{\mathcal J}$. If $|\mathcal J|\le h$, these shares have exactly the same joint distribution for every message.
+
+\head{Simulator} Sample the polynomial and coins as in public encryption. If $|\mathcal J|\le h$, keep them. Otherwise retain the polynomial, draw each $w_i$ independently and uniformly in $\mathcal I_i$, and set $(r_i,z_i)=w_i-s_i a_i$. Output the resulting body and coins. The fallback can also use the lexicographically least point of each $\mathcal I_i$.
+
+Every opening is valid. In each case the body distribution is independent of the message, including the probability of taking that case. No exceptional key or tag is excluded. The joint law of body and coins differs from honest encryption on that branch by at most
+\begin{equation}
+       \epsilon_{\rm sim}=\binom{L}{h+1}(2/\gamma)^{h+1}.\label{eq:sim}
+\end{equation}
+The same bound with a factor two gives statistical hiding of ordinary encryption there. Across $Q$ adaptive queries we may first restore honest coins at cost $Q\epsilon_{\rm sim}$. Only now do we run the public key hybrids. This order avoids having to simulate openings without the $R_i$.
+
+\head{Equivocation cost} If openings are never disclosed, the simulator may simply encrypt zero on a special tag. If they are disclosed, even equivocation is cheap here. Run the simulator on zero and retain $w_i$ and the marked shares, treating the fallback as unmarked. Given the desired message, choose a uniform polynomial with those high coefficients agreeing at the marked positions, then subtract $s_i a_i$. The Vandermonde argument gives precisely the simulator's conditional law. The main cost is hiding the branch predicate.
+
+\newpage
+\section{Strong evasiveness for the full tag}\label{sec:strong}
+In the basic version, changing one entry of a special $y$ leaves a bad branch. If a security proof counts this as a forgery, use the following chameleon hash. It binds the entire proposed $y$ into $x$. We use the gadget trapdoor of Micciancio and Peikert~\cite{MP} and prove the required sampling property directly.
+
+\head{Hash key} Set $j_0=m+2\lambda$, $\ell=\lambda+Lw$, and take $H$ to be the smallest power of two at least $2j_0D$. Choose uniform $A\in\Z_q^{n\times j_0}$ and $B_0\in\Z_q^{n\times\ell}$, and uniform $R\in[0,b-1]^{j_0\times m}$. Publish $A,A'=G-AR,B_0$, keeping $R$ in $tk$. Now $d=nw$. Use canonical fixed-length bit representations for vectors and labels. For $u=(y,r,l)$ define
+\[
+ X=Ar+A'l+B_0\bits(t,y)\pmod q,\qquad x=\bits(X).
+\]
+Ordinary sampling chooses $y\in\Z_q^L$, $r\in[0,H-1]^{j_0}$ and $l\in[0,b-1]^m$ independently uniformly. Reject noncanonical tags.
+
+\head{Special sampling} In each of at most $\lambda$ independent trials, choose uniform $X\in\Z_q^n$, set $y=F(\bits(X))$, and choose $z\in[-D,H-1]^{j_0}$ uniformly. Compute
+\[
+   l=\dig(X-Az-B_0\bits(t,y)),\qquad r=z+Rl .
+\]
+Accept if $r\in[0,H-1]^{j_0}$. On exhaustion reuse the last $X,y$ and recompute with $z=0$, which always works. In all cases the hash is exactly $X$, since $Gl=X-Az-B_0\bits(t,y)$. Hence the exact hiding proof applies even to the fallback.
+
+\head{Distribution} In the random-function hybrid, replace the replies in all trials by fresh uniform $y$'s. The coupling fails only on repeated $X$'s, with probability at most $\binom{Q\lambda}2/q^n$. For one such trial and fixed $y$, the map $(X,z)\leftrightarrow(l,z)$ is bijective. Since every entry of $Rl$ lies in $[0,D]$, every legal $(l,r)$ corresponds to exactly one accepted pair $(X,z)$. Thus acceptance has probability $(H/(H+D))^{j_0}\ge1/2$ and the accepted tag is exactly ordinary. Exhaustion costs at most $Q2^{-\lambda}$. The same single-trial identity bounds ordinary correctness failure by $2\epsilon_{\rm bad}$ for any fixed key and label, by conditioning independent $X,y$ on acceptance.
+
+\head{Fresh forgeries} Apply Section~\ref{sec:security}'s key and PRF hybrids. A forgery hashing to a previously returned $X$ gives a collision. For that event we can simulate the transcript by ordinary tags at the preceding cost. Otherwise the forgery sees a fresh uniform function value, except if it hits a discarded trial. In the independent-reply experiment one may presample all $Q\lambda$ trials. Given the accepted transcript and the acceptance pattern, each discarded draw is conditioned on rejection. For a fixed guessed $X$, its joint probability with rejection is at most $q^{-n}$. Summing before conditioning gives a cost at most $Q\lambda/q^n$ for discarded hits. The remaining success probability is at most $\epsilon_{\rm bad}$.
+
+\newpage
+\section{Reduction and costs}\label{sec:cost}
+\head{Collision resistance from the same LWE assumption} By the column bound in Section~\ref{sec:security}, $[A\mid A'\mid B_0]$ is within $m\epsilon_{n,j_0}$ of uniform. A collision for a uniform matrix $V$ gives a nonzero integer vector $v$ of length $k_0=j_0+m+\ell$, with $Vv=0\pmod q$ and $\|v\|_\infty\le H$. Given $(V,c)$, run the collision finder on $V$ alone. If it succeeds, test $|c^{\mathsf T}v|_q\le Bk_0 H$. The test always passes for $c=V^{\mathsf T}s+e$. For uniform $c$ the acceptance probability conditional on $v$ is at most $(2Bk_0H+H)/q$, since the gcd of $q$ and the entries of $v$ is at most $H$. Thus when this ratio is at most $1/2$, collision probability costs at most twice a decisional LWE advantage plus the column error. No separate SIS assumption is needed.
+
+\head{Feasibility} For example, take $n=\lambda$, $L=4\lceil n/4\rceil$, $L<p<2L$, $B\le n$, $g=4$, $b=2^{\lceil 6\log_2 n\rceil}$ and $\gamma=256$. Then $q=\Theta(n^{24})$, $D=O(n^{13})$, $W=O(n^{15})$, $E_*=O(n^9\log n)$, $N=O(n^{18})$, $\beta=O(n^{-5})$ and $H=O(n^{14})$. Both error bounds are negligible and the collision test has constant gap for large $n$. This is an existence regime under LWE at those parameters.
+
+\head{Bit counts} For a fixed label, one block carries $h\log_2 p$ bits of information. Let $K_0=w[2nm+(n+L)(M+Lm)]$. Counts include all public matrices and the transmitted tag, excluding the label and opening. They assume bit packing.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Variant & Public key & Ciphertext \\
+\midrule
+Fresh label & $K_0$ & $w(n+2L)+\lambda$\\
+Fresh pair & $K_0+wnk_0$ & $w(n+2L)+j_0\log_2 H+nw$\\
+\bottomrule
+\end{tabular}
+\end{center}
+With $L=\Theta(n)$ and $p=\Theta(n)$ this is constant expansion. At fixed $t,u$, precomputing the columns $D_i$ takes $O(dnm+L(n+L)m)$ operations in the basic scheme, plus $O(nk_0)$ for the strong hash. It costs $O((n+L)(M+L)+L^2)$ further operations per block, plus coin sampling. To decrypt, compute $v(x)$ and two matrix--vector products, then test $p$ candidates per share and interpolate. This costs $O(dnm+Ln+Lp+L^2)$ plus the optional hash. The long scan of $x$ is sequential. Explicitly forming all $P R_i$ costs $O((n+L)MLm)$ at setup.
+
+\head{Key--ciphertext tradeoff} Use $s$ independent blocks under a single tag with fresh shares and masks. The key stays fixed, and each extra block adds $w(n+L)$ bits. The same good branch works for all blocks. The simulation error is at most $s\epsilon_{\rm sim}$. For example, $L=\Theta(\log^2 n)$, $p=\Theta(n)$ and $s=\lceil n/L\rceil$ give a $\widetilde O(n^2)$-bit public key and $\widetilde O(n^2)$ ciphertext bits for $\Theta(n\log n)$ payload bits. The branch and simulation errors remain negligible.
+
+\head{Faster symbol recovery} A large alphabet need not require $p$ tests per position. Put $c_0=N-b'_i$ and use a representative $0\le \delta_i<q$. The number of candidates in $[0,k)$ is
+\[
+  \sum_{a=0}^{k-1}\left(\left\lfloor\frac{\delta_i a+c_0}{q}\right\rfloor-
+   \left\lfloor\frac{\delta_i a+c_0-(2N+1)}q\right\rfloor\right).
+\]
+Each term detects the interval $[0,2N]$ after reduction modulo $q$, assuming $2N<q$. Both floor sums cost $O(\log q)$ arithmetic operations. Indeed, for $S(k,a,c,q)=\sum_{j<k}\lfloor(aj+c)/q\rfloor$, strip multiples of $q$ from $a,c$ and add their elementary sums. For $0<a<q$ and $0\le c<q$, count pairs $(j,i)$ with $1\le i\le(aj+c)/q$ in the other order. With $r=\lfloor(a(k-1)+c)/q\rfloor$ this gives $kr-S(r,q,q-c+a-1,a)$. Zero slope or empty range is immediate. The moduli follow Euclid's algorithm. If the total count is one, binary search recovers the symbol in $O(\log p\log q)$ operations.
+
+\newpage
+\section{Smaller user keys with a common reference string}\label{sec:shared}
+This variant uses distinct real and simulated setup algorithms, as in the forwarding draft. It is useful when only the simulator needs to issue special tags. We give the fresh-label version for up to $a$ honest keys, with no secret-key exposure. There is no bound on the number of tags other than polynomial running time. Take $M=g(n+aL)+2\lambda$ and update $W,N$ accordingly.
+
+\head{Real setup} Publish $A_0,A_1$ and independent uniform matrices $U\in\Z_q^{n\times M}$, $V_i\in\Z_q^{n\times m}$ for all $i$. They are shared by all users. For each user sample independent $T,S,E$ as before and independent $E'_i\gets\chi^{L\times m}$. Publish only the lower rows
+\[
+                 TU+E,\qquad T V_i+E'_i+e_iS_{i,:}G.
+\]
+The public matrices $P,C_i$ use $U,V_i$ as their upper rows. Encryption and decryption are unchanged. The contribution $E R_i f$ in the noise is now $E'_i f$, with coordinate magnitude at most $mB(b-1)\le MBD$. Thus the same $N$ works. No special-tag trapdoor is needed or claimed for these real keys.
+
+\head{Simulated setup} Sample the common $U,R_i$ as in Section~\ref{sec:scheme} and publish $V_i=UR_i$. Keep the $R_i$ secret. Generate all simulated keys as in that section using these common matrices. Equations~\eqref{eq:enc} and~\eqref{eq:sim} still hold for each user.
+
+\head{Proof} In the real setup, replace each user's lower LWE rows on $[U\mid V_1\mid\cdots\mid V_L]$ by uniform ones. The added offsets are independent of $T$, and can be added by the reduction. In the simulated setup, first replace the stacked $aL$ lower rows of the $P$ matrices by uniform. Stack those rows under \emph{one} copy of $U$. The resulting matrix is uniform with $n+aL$ rows. The column bound in Section~\ref{sec:security} applied to its products with the common $R_i$ simultaneously randomizes the $V_i$ and every masked lower block. This explains the choice of $M$. After restoring honest coins, the PRF hybrid per user proves simulation indistinguishability and evasiveness in the simulated experiment. Freshness is relative to that user's samples.
+
+\head{Costs} Public parameters take $wn(2m+M+Lm)$ bits and each user publishes $wL(M+Lm)$ bits. The following sizes use $a=64$, the illustrative $n,\lambda,B$ from Section~\ref{sec:example}, $g=4$, $p=257$, and 256 payload bits in $s=128/L$ blocks. No computational security level is assigned.
+\begin{center}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$L$ & $s$ & $w$ & $\log_2\gamma$ & Shared GiB & Per key MiB & Ciphertext bytes\\
+\midrule
+ 4 & 32 & 392 & 69 & 1.40 & 4.07 & 1,612,116\\
+16 & 8 & 248 & 30 & 2.43 & 35.00 & 258,432\\
+32 & 4 & 208 & 19 & 3.76 & 113.95 & 110,672\\
+64 & 2 & 192 & 12 & 6.66 & 414.38 & 53,776\\
+\bottomrule
+\end{tabular}
+\end{center}
+For an application with a programmable classical random oracle, a fresh public $2\lambda$-bit seed can index these common matrices. The simulator sets that entry at setup, before the seed is published. Prequeries cost at most $Q_H2^{-2\lambda}$ for $Q_H$ oracle calls. The preceding hybrids apply to the entire entry. This saves transmission of the parameters, while matrix generation and processing remain.
+
+\newpage
+\section{Smaller standalone keys in the classical random-oracle model}\label{sec:rom}
+Here both keys come from one setup as in Section 1. The actual algorithms only read random oracles. We give two independent optimizations, using disjoint oracle domains.
+
+\head{A faster feature} Replace $v(x)$ by a public random oracle to $\Z_q^n$ and set $F(x)=Sv(x)+e_x$, where $e_x\in[-B,B]^L$ is obtained from a private PRF with error law $\chi$. Now $E_*=B$ and we omit $A_0,A_1$. This is a noisy version of the random-oracle inner-product approach of Boneh et al.~\cite{BLMR}. After the private PRF switch, assign a new matrix-LWE sample $(v(x),F(x))$ on the first query to either interface at $x$. Independent uniform samples give a random function independent of the public oracle. This proves the required switch even if only $v(x)$ was queried initially. For $p,L=\Theta(n)$ it reduces basic decryption to $O(n^2)$ arithmetic operations. Computing the $D_i$ still costs cubic work.
+
+\head{Generate the upper rows from a public seed} For the basic scheme take $M$ as in Section~\ref{sec:scheme}, $M'=M+m$ and $H_0$ the least power of two at least $2MD$, with $H_0\le q$. A fresh $2\lambda$-bit seed indexes uniform $U_0\in\Z_q^{n\times M}$ and $V_i\in\Z_q^{n\times m}$. Draw $R_0\in[0,b-1]^{M\times m}$ uniformly, set $U=[U_0\mid G-U_0R_0]$ and publish the last $m$ columns of $U$. Use this $U$ in $P$ with $M'$ columns. We need $UR_i=V_i$ so that only the lower rows of $P,C_i$ need to be sent in addition.
+
+For each target column $y'$ of $V_i$, independently draw $z\in[-D,H_0-1]^M$, set $l=\dig(y'-U_0z)$ and $r=z+R_0l$. Accept $(r,l)$ if $r\in[0,H_0-1]^M$. Retry up to $4\lambda$ times on the \emph{same} target, then use $z=0$ on failure. In all cases this is an exact preimage. Use these columns as $R_i$. In the masking and noise bounds only, replace $M,D$ by $M',D'=m(b-1)(H_0-1)$, respectively. All coin shifts remain bounded.
+
+\head{Proof of the distribution} For independent uniform $r,l$ in the specified boxes let $p_y=\Pr[U(r,l)=y\mid U_0,R_0]$. Averaged over the key, this law is negligibly close to uniform by the column bound applied to $U_0r$ with digit alphabet $H_0$ and length $M$ (the same collision sum with $b$ replaced by $H_0$). By the bijection of Section~\ref{sec:strong}, success at $y$ has probability $(H_0/(H_0+D))^M q^n p_y$, and conditional preimages are uniform. Except on negligible uniform target mass, $q^n p_y\ge1/2$, so exhaustion is negligible. Thus the reduction can instead sample independent box columns first and set $V_i=UR_i$, with only polynomially many negligible errors. At the seed's oracle entry the reduction supplies these matrices, accounting for prequeries as above.
+
+Now $U$ is statistically close to uniform by the column bound on $U_0R_0$. Replace the lower rows of $P$ by uniform via LWE. Apply the same column bound to the first $M$ columns of $P$ and the $r$ parts of $R_i$, conditioning on the $l$ parts. This hides $S$ exactly as in Section~\ref{sec:security}. With both optimizations the key size is $2\lambda+w[nm+L(M'+Lm)]$ bits. The table uses $g=6,p=257$ and the illustrative $n,\lambda,B$ from Section~\ref{sec:example}.
+
+\head{Cost of compression} These are transmission savings. The sender still expands $U_0$ and all $V_i$ and reads or generates $\Theta(nLm)$ entries. Streaming the matrices columnwise avoids storing the expansion. Each row carries 256 payload bits.
+\begin{center}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$L$ & Blocks & $w$ & $\log_2\gamma$ & Key MiB & Ciphertext bytes\\
+\midrule
+16 & 8 & 306 & 30 & 294.25 & 318,868\\
+32 & 4 & 264 & 19 & 408.83 & 140,464\\
+64 & 2 & 240 & 12 & 923.67 & 67,216\\
+128 & 1 & 228 & 8 & 2,953.31 & 36,496\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+\section{How far this is from a practical scheme}\label{sec:example}
+\head{Illustrative sizes} These are size calculations for the standard-model scheme of Section~\ref{sec:scheme}. Take $n=1024$, $\lambda=128$, $B=128$. Each row uses one block. The two payloads use $\lfloor\log_2 p\rfloor$ bits per field element. Public keys are in GiB and ciphertexts in bytes.
+\begin{center}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{Fresh label} & \multicolumn{2}{c}{Fresh pair}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Payload & $L$ & $w$ & Key & Ciphertext & Key & Ciphertext \\
+\midrule
+128 bits & 32 & 200 & 4.41 & 27,216 & 4.81 & 124,032 \\
+256 bits & 128 & 176 & 12.66 & 28,176 & 13.31 & 112,704 \\
+\bottomrule
+\end{tabular}
+\end{center}
+For the first row $(p,g,\gamma)=(65537,5,2^{18})$. For the second, $(p,g,\gamma)=(257,4,256)$. In both cases $\epsilon_{\rm sim}<2^{-128}$ and $\epsilon_{\rm bad}<2^{-270}$ per block or branch. These bounds exclude the computational reductions and query factors. The large modulus relative to the error is a particular reason to avoid treating $n=1024$ as a security recommendation.
+
+\head{Comparison} Boyen and Li~\cite{BL} use a homomorphically evaluated weak PRF. Libert et al.~\cite{LSSS} use homomorphic computations on lattice trapdoors. Hofheinz et al.~\cite{HHKKU} obtain constant expansion for an ABM lossy trapdoor function and use a dual-GSW ciphertext for each PRF key bit. Our comparison concerns that tag mechanism. We do not obtain their selective-opening CCA theorem. Here the sender scans a public string, then computes linear combinations of the $C_i$. These matrices alone cost $w(n+L)Lm$ bits. Omitting equivocation leaves this term unchanged.
+
+\head{Use in forwarding} A proof that assigns a fresh external label to every relevant forgery can use the basic version. If only the pair $(t,u)$ is fresh, use the strong version. If an attacker may replace $c$ while retaining $(t,u)$, the application needs a separate binding argument. Neither version proves security for that case. No optimality or priority claim is intended.
+
+\begingroup\small
+\renewcommand{\refname}{References}
+\begin{thebibliography}{HHKKU24}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem[F]{F} E. Fujisaki. \emph{All-But-Many Encryption}. Journal of Cryptology 31, 2018. \ep{2012/379}.
+\bibitem[H]{H} D. Hofheinz. \emph{All-But-Many Lossy Trapdoor Functions}. EUROCRYPT 2012. \ep{2011/230}.
+\bibitem[R]{R} O. Regev. \href{https://courant.nyu.edu/~regev/papers/qcrypto.pdf}{On Lattices, Learning with Errors, Random Linear Codes, and Cryptography}. JACM 56, 2009.
+\bibitem[HILL]{HILL} J. H\aa stad, R. Impagliazzo, L. Levin, M. Luby. A Pseudorandom Generator from any One-way Function. SIAM J. Comput. 28, 1999.
+\bibitem[GGM]{GGM} O. Goldreich, S. Goldwasser, S. Micali. \href{https://www.wisdom.weizmann.ac.il/~oded/X/ggm.pdf}{How to Construct Random Functions}. JACM 33, 1986.
+\bibitem[BLMR]{BLMR} D. Boneh, K. Lewi, H. Montgomery, A. Raghunathan. Key Homomorphic PRFs and Their Applications. \ep{2015/220}.
+\bibitem[BP]{BP} A. Banerjee, C. Peikert. \href{https://web.eecs.umich.edu/~cpeikert/pubs/kh-prf.pdf}{New and Improved Key-Homomorphic Pseudorandom Functions}. CRYPTO 2014.
+\bibitem[Kim]{Kim} S. Kim. Key-Homomorphic Pseudorandom Functions from LWE with a Small Modulus. \ep{2020/233}.
+\bibitem[S]{Shamir} A. Shamir. \href{https://doi.org/10.1145/359168.359176}{How to Share a Secret}. Communications of the ACM 22, 1979.
+\bibitem[MP]{MP} D. Micciancio, C. Peikert. Trapdoors for Lattices. EUROCRYPT 2012. \ep{2011/501}.
+\bibitem[BL]{BL} X. Boyen, Q. Li. All-But-Many Lossy Trapdoor Functions from Lattices and Applications. \ep{2017/532}.
+\bibitem[LSSS]{LSSS} B. Libert, A. Sakzad, D. Stehl\'e, R. Steinfeld. All-But-Many Lossy Trapdoor Functions and Selective Opening Chosen-Ciphertext Security from LWE. \ep{2017/876}.
+\bibitem[HHKKU]{HHKKU} D. Hofheinz, K. Host\'akov\'a, J. Kastner, K. Klein, A. \"Unal. Compact Selective Opening Security From LWE. PKC 2024. \ep{2023/864}.
+\end{thebibliography}
+\endgroup
+\end{document}

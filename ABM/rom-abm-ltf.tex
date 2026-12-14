@@ -1,0 +1,307 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm,top=23mm,bottom=23mm,headheight=14pt]{geometry}
+\usepackage{mathpazo,amsmath,amssymb,booktabs,microtype,xcolor,fancyhdr,titlesec,enumitem}
+\usepackage[colorlinks=true,urlcolor=teal,linkcolor=teal,citecolor=teal,pdftitle={An ABM-LTF from plain LWE in the random-oracle model}]{hyperref}
+\definecolor{ink}{HTML}{143C53}
+\definecolor{accent}{HTML}{006C69}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\sffamily\color{ink}FORWARDING CIPHERTEXTS}\fancyhead[R]{\small\sffamily\color{ink}Research note\quad /\quad December 2026}
+\fancyfoot[L]{\small\sffamily\color{ink}An ABM-LTF from plain LWE in the random-oracle model}\fancyfoot[R]{\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection}{.65em}{}
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+\linespread{1.055}\setlength\parindent{0pt}\setlength\parskip{5pt plus 1pt minus 1pt}
+\setlength\abovedisplayskip{5pt}\setlength\belowdisplayskip{5pt}
+\newcommand{\head}[1]{\textbf{\color{accent}#1.}\enspace}
+\newcommand{\Z}{\mathbb Z}\newcommand{\F}{\mathbb F}
+\newcommand{\U}{\mathsf U}\newcommand{\Enc}{\mathsf{Enc}}\newcommand{\Sim}{\mathsf{Sim}}\newcommand{\Dec}{\mathsf{Dec}}\newcommand{\Spl}{\mathsf{Spl}}
+\newcommand{\negl}{\mathsf{negl}}\newcommand{\dig}{\mathsf{dig}}
+\newcommand{\ord}{\mathsf{Ord}}\newcommand{\bad}{\mathsf{Bad}}
+\newcommand{\bits}{\mathsf{bits}}\newcommand{\prf}{\mathsf{PRF}}
+\newcommand{\ps}[1]{\left[#1\right]}
+\newcommand{\ep}[1]{\href{https://eprint.iacr.org/#1}{ePrint #1}}
+\newcommand{\sm}{\smallskip}
+\setlist{nosep,leftmargin=1.6em,itemsep=4pt}
+\raggedbottom
+\begin{document}
+\newcommand{\ek}{\mathsf{ek}}\newcommand{\ik}{\mathsf{ik}}\newcommand{\tk}{\mathsf{tk}}
+\newcommand{\LT}{\mathsf{LTag}}\newcommand{\IL}{\mathsf{isLossy}}\newcommand{\proj}{\mathcal P}
+\newcommand{\adv}{\mathsf{Adv}}\newcommand{\ind}{\mathsf{ind}}\newcommand{\eva}{\mathsf{eva}}
+\newcommand{\HH}{\mathcal H}\newcommand{\rng}{\mathsf{RG}}
+{\fontsize{21}{26}\selectfont\bfseries\color{ink} An all-but-many lossy trapdoor function\\[2pt] from plain LWE\par}
+{\large\itshape A binary tree of public matrices in the classical random-oracle model\par}
+\medskip
+\head{Result} We give a candidate ABM-LTF with a $\widetilde O(n^2)$-bit evaluation key, $\Theta(n\log n)$-bit inputs and outputs, and $\Omega(n\log n)$ bits of loss. For the scalar version the core tag also takes $\Theta(n\log n)$ bits. The construction uses plain decisional LWE with polynomial modulus. All algorithms, including the lossy-tag sampler, only read random oracles. Section~\ref{sec:fast} gives a version with $\widetilde O(n^{5/2})$ evaluation using ordinary dense arithmetic and $\widetilde O(n^2)$ inversion.
+
+\head{Where the saving comes from} A direct construction can hide a different linear map for each of $t$ input blocks. Instead we store one matrix per bit of a block index. At a node of a binary tree, a single matrix chooses the left child for some output rows and the right child for the others. All nodes at that depth use the same matrix. Each row accumulates errors along one path. This reduces the number of large matrices to $\lceil\log_2 t\rceil$.
+
+The tag supplies a matrix $Y$ that should look uniform. On a special tag it is an LWE response $TV+e$ to a public random matrix $V$. At the root, subtracting $T$ times the upper part of the output from its lower part gives, block by block,
+\[
+                    (Y-TV)_i a_i + \text{small error}.
+\]
+Here $a_i$ is a block of an erasure code. On an ordinary tag enough blocks are decodable. On a special tag the entire difference is small, so only a limited number of output strings can occur.
+
+\section{Security target}
+We use the consistent tag oracle and evasiveness game of Hofheinz et al.~\cite[Defs.~8--10]{HH}, following Hofheinz~\cite{H}. Key generation returns $(\ek,\ik,\tk)$. A tag is $(a,c)$ with auxiliary string $a$ and core $c$. The special core $\LT(\tk,a)$ is deterministic for fixed oracles. Define $\IL(\tk,a,c)$ by equality to that core.
+
+\begin{itemize}
+\item On each designated injective tag, inversion with $\ik$ must recover \emph{every} domain point. On each special tag, the image must contain at most $|\mathcal D|2^{-\ell}$ points. Other tags may be invalid. The two designated sets are disjoint by counting.
+\item Given $\ek$, adaptive special cores must be indistinguishable from independently uniform cores, with consistent answers for repeated auxiliary strings.
+\item Given $\ek,\LT,\IL$, producing any tag outside the designated injective set is infeasible unless the exact pair was returned by $\LT$. Changing only the core counts as a fresh forgery.
+\end{itemize}
+Core sampling is explainable by identity on fixed-length bit strings. Queries are classical. We make no QROM or concrete security claim.
+
+\newpage
+\section{The public matrices}\label{sec:mat}
+Use $q=2^w$, $b=2^{\lceil w/g\rceil}$, $m=ng$ and $G=I_n\otimes(1,b,\ldots,b^{g-1})$. For canonical $x\in\Z_q^n$, denote its $g$ base-$b$ digits per entry by $\dig(x)\in[0,b-1]^m$. Thus $G\dig(x)=x\pmod q$. All intervals of sampled values are integer intervals. All matrix arithmetic is modulo $q$ unless indicated otherwise.
+
+Fix $t\ge2$ blocks, each of $h$ coordinates. Let $L=th$ and $d=\lceil\log_2 t\rceil$. Number the blocks $0,\ldots,t-1$ and denote by $I_i$ the rows of block $i$. For $1\le j\le d$, $D_j$ is the public diagonal $L\times L$ matrix whose entries in $I_i$ equal the $j$th bit of the $d$-bit encoding of $i$, most significant first.
+
+\head{Keys} Let $\chi$ be an efficiently sampled LWE error law supported on $[-B,B]$. Sample $T\gets\chi^{L\times n}$, independent uniform $A_j\in\Z_q^{n\times m}$ and independent $E_j\gets\chi^{L\times m}$. Publish $A_j$ and
+\begin{equation}
+                 B_j=T A_j-D_j T G+E_j .                       \label{eq:key}
+\end{equation}
+We will define the tag component of the key in Section~\ref{sec:tag}. Each $A_j$ can be generated from a public seed in the ROM. The $B_j$ are stored explicitly.
+
+\head{Combining children} For a pair $z=(x,y)\in\Z_q^n\times\Z_q^L$ write $\proj_T(z)=y-Tx$. For children $z_0,z_1$ at a node testing bit $j$, let $r=\dig(x_1-x_0)$ and compute
+\begin{align}
+  x'&=x_0+A_jr,\nonumber\\
+  y'&=y_0+D_j(y_1-y_0)+B_jr .\label{eq:node}
+\end{align}
+The following identity is exact.
+\begin{equation}
+ \proj_T(x',y')=(I-D_j)\proj_T(z_0)+D_j\proj_T(z_1)+E_j r .   \label{eq:select}
+\end{equation}
+Indeed, the $T A_jr$ terms cancel, and $D_j T G r=D_j T(x_1-x_0)$. A fixed row inherits one child error and adds at most $m(b-1)B$. No independence between nodes is used.
+
+\head{Relation to matrix GSW} Equation~\eqref{eq:select} specializes the matrix plaintext method of Hiromasa, Abe and Okamoto~\cite{HAO} and the controlled multiplexer used in TFHE~\cite{CM}. Because $D_j$ is public, we apply it directly to the lower coordinates. This saves the gadget columns for those coordinates. Diagonality also permits the row-by-row LWE reduction in Section~\ref{sec:proof}. That reduction would need a different argument for arbitrary mixing matrices.
+
+\head{Pruning} A subtree not containing a real leaf can be omitted. At a node only rows indexed by descendants of that node are needed. All upper coordinates are needed. If just one child survives, pass it through. Thus there are $t-1$ upper matrix--vector products, but at most $Ld$ individual lower row products in total.
+
+\newpage
+\section{Evaluation and the loss bound}\label{sec:eval}
+Let $p=2^r$, $1\le k\le t$, and $p^h\ge t$. The domain is $k$ elements of $\F_{p^h}$, or $khr$ bits. Encode them as coefficients of a degree-$<k$ polynomial over this field. Evaluate at $t$ distinct public points. Represent each evaluation as $h$ consecutive $r$-bit integers $a_i\in[0,p-1]^h$ in a fixed binary basis. Any $k$ blocks recover the input by interpolation~\cite{RS}. Multiplication by these integers below is in $\Z_q$, independent of the field arithmetic.
+
+\head{What we need from tags} The public tag determines an index $X$, a uniform-oracle value $V=V(X)\in\Z_q^{n\times h}$, and a core component $Y\in\Z_q^{L\times h}$. Define the secret function
+\[
+                 F(X)=TV(X)+e(X),\qquad |e(X)_{ij}|\le B .
+\]
+Every special tag satisfies $Y=F(X)$. Write $M_i=(Y-F(X))_{I_i,:}$. Sections~\ref{sec:tag}--\ref{sec:proof} justify why an adversary cannot force too many poorly decodable $M_i$.
+
+\head{Public evaluation} Leaf $i$ holds $(Va_i,Ya_i)$. It suffices to form $(Ya_i)_{I_i}$ in the lower part. Combine the leaves bottom-up with~\eqref{eq:node}, testing bit $d$ first and bit 1 last. For the root $(x,y)$, output
+\[
+   (\bar x,\bar y)=\left(\left\lfloor x/2^u\right\rfloor,\left\lfloor y/2^v\right\rfloor\right)
+\]
+entrywise on canonical residues, where $0\le u,v<w$. The output length is $n(w-u)+L(w-v)$ bits. The lower-only pruning rule does not affect the output.
+
+\head{Root identity} Put $x^*=2^u\bar x$, $y^*=2^v\bar y$ and $z=y^*-T x^*$. Applying~\eqref{eq:select} on each selected path gives
+\begin{equation}
+ z_{I_i}=M_i a_i+\nu_i\pmod q,\qquad
+ \|\nu_i\|_\infty\le N:=dm(b-1)B+hB(p-1)+nB(2^u-1)+2^v-1.\label{eq:bound}
+\end{equation}
+The four terms account for tree errors, $e(X)a_i$, rounding the upper vector, and rounding the lower vector. This is a worst-case bound for every generated key, input and tag. Assume $2N<q$.
+
+\head{Lossiness} On a special tag every $M_i=0$. Fix $\bar x$. Each coordinate of $y^*$ is a multiple of $2^v$ in a circular interval of length $2N$ about $(T x^*)_j$. Since $2^v$ divides $q$, there are at most $J=1+\lfloor 2N/2^v\rfloor$ possibilities, including across zero. The image has size at most $2^{n(w-u)}J^L$. Thus the guaranteed loss in bits is
+\begin{equation}
+       \boxed{\ell=\left\lfloor khr-n(w-u)-L\log_2 J\right\rfloor.} \label{eq:loss}
+\end{equation}
+We require $\ell>0$. This counts the entire image. No entropy estimate or average over inputs enters the argument.
+
+\newpage
+\section{Inversion and the injective set}\label{sec:inv}
+The inversion key includes $T$ and the private seed for $e$. Compute $z,M_i$ from the tag and output. A block passes a deterministic test given below. Declare a tag injective if at least $k$ blocks pass. Decode any $k$ passing blocks and interpolate. On other tags inversion can return $\bot$. A final public re-evaluation is optional for rejecting values outside the image.
+
+\head{Scalar version, $h=1$} Pass if $|jM_i|_q>2N$ for all $1\le j<p$, where $|\cdot|_q$ is centered magnitude. The radius-$N$ intervals about the $p$ multiples are disjoint, so the unique $a_i$ satisfying~\eqref{eq:bound} is recoverable. For a uniform $M_i$, $jM_i$ is uniform over multiples of $\gcd(j,q)$. A union bound gives failure probability at most
+\begin{equation}
+                 \beta_1=(p-1)(4N+p)/q .\label{eq:scalar}
+\end{equation}
+Neither testing nor decoding needs enumeration. To count $0\le j<s$ with $|jM_i-z|_q\le R$ for $2R<q$, sum
+$\lfloor(jM_i+R-z)/q\rfloor-\lfloor(jM_i-R-1-z)/q\rfloor$.
+Use $R=2N,z=0$ and exclude $j=0$ for the test (fail directly if $4N\ge q$), then $R=N$ and binary search for decoding. A floor sum $S(s,a,c,q)=\sum_{j<s}\lfloor(aj+c)/q\rfloor$ takes $O(\log q)$ steps. Strip multiples of $q$ from $a,c$ and add their elementary sums. For $0<a<q$ and $0\le c<q$, set $f=\lfloor(a(s-1)+c)/q\rfloor$. Counting in the other order gives $sf-S(f,q,q-c+a-1,a)$. Empty ranges and zero slopes are immediate.
+
+\head{Grouped version, $h>1$} Use the full-rank integer lattice
+\[
+  \Lambda_M=\{(N j,\ p(Mj+q l)):j,l\in\Z^h\},\qquad M=M_i ,
+\]
+with any fixed integer lift of $M$. Use deterministic LLL with parameter $3/4$ on the displayed natural block basis, with fixed tie rules~\cite{LLL}. Put $R_0=pN\sqrt{2h}$. Pass if every Gram--Schmidt length exceeds $2R_0$. For a valid output, $(0,pz_{I_i})$ lies within $R_0$ of a lattice point with first component $Na_i$, by~\eqref{eq:bound}. Babai nearest plane~\cite{Babai} recovers that point. Indeed at each reverse step the remaining error projects to less than half the relevant Gram--Schmidt length. This proves inversion simultaneously for all inputs.
+
+If the test fails, LLL gives a nonzero first basis vector of norm at most $2^{(2h-1)/2}2R_0\le C pN$, with $C=\lceil 2^{h+1}\sqrt h\rceil$. This follows from the adjacent squared lengths decreasing by at most a factor two. Assume $CN<q$. Thus $0<\|j\|_\infty\le Cp$ and $\|Mj+ql\|_\infty\le CN$. For fixed $j$, the rows of a uniform $M$ give independent uniform residues on a subgroup with step $\gcd(q,j_1,\ldots,j_h)\le Cp$. Union bounding over $j$ gives
+\begin{equation}
+     \beta_h=\big((2Cp+1)(2CN+Cp+1)/q\big)^h .\label{eq:block}
+\end{equation}
+If $Y-F(X)$ is uniform, the block tests are independent. The probability of failing to designate the tag as injective is at most $\epsilon_* = \binom{t}{t-k+1}\beta_h^{t-k+1}$, using~\eqref{eq:scalar} for $h=1$.
+
+\newpage
+\section{Sampling and binding the tags}\label{sec:tag}
+If we set $V=V(a)$ directly and the core to $Y=F(a)$, an adversary could change a single entry of $Y$. When $k>1$ this would leave too many undecodable blocks. Instead the oracle input binds the \emph{entire} core. We adapt the chameleon-hash approach of Hofheinz~\cite{H} using the gadget trapdoor of Micciancio and Peikert~\cite{MP}.
+
+\head{Public randomness} Use independent, domain-separated random oracles with unambiguous encodings. A uniform public $2\lambda$-bit seed expands to the uniform matrices $A_j$ and the two uniform matrices $A,P$ below. A digest oracle $H(a,Y)$ returns $2\lambda$ bits. The oracle $V(X)$ returns an independent uniform $n\times h$ matrix over $\Z_q$ for each $X\in\Z_q^n$. Include the public seed in these domains. All matrices produced by one call may equivalently be generated by indexed calls.
+
+\head{Additional keys} Choose $g_c\mid w$. Use a second radix $b_c=2^{w/g_c}$, gadget $G_c$ and digit map $\dig_c$, with $m_c=ng_c$ and $j_0=m_c+2\lambda$. Let $D=m_c(b_c-1)^2$ and let $W$ be the least power of two at least $2j_0D$. Generate
+\[
+ A\in\Z_q^{n\times j_0},\qquad P\in\Z_q^{n\times 2\lambda},\qquad
+ R\gets[0,b_c-1]^{j_0\times m_c},\qquad A'=G_c-AR .
+\]
+The evaluation key consists of the public seed, $A'$ and the $B_j$. Sample independent private $2\lambda$-bit seeds $K_e,K_s$. Private coins are random-oracle outputs at secret-prefixed addresses in separate domains. Use $K_e,X$ for the coins of $e(X)\gets\chi^{L\times h}$ and $K_s,a$ for the sampler's whole tape. Writing $\sigma$ for the public seed, set $\ik=(\sigma,A',T,K_e)$ and $\tk=(\sigma,T,K_e,K_s,R)$. Use a fixed-bit sampler for $\chi$ or a negligible-error bounded approximation.
+
+\head{Core and index} Write $c=(Y,r_0,l)$ with $Y\in\Z_q^{L\times h}$, $r_0\in[0,W-1]^{j_0}$ and $l\in[0,b_c-1]^{m_c}$. Use canonical fixed-length encodings only. The public index is
+\begin{equation}
+ X=Ar_0+A'l+P H(a,Y)\pmod q .\label{eq:index}
+\end{equation}
+
+\head{Lossy sampling} For the requested auxiliary string $a$, use its private tape for up to $\lambda$ trials. At each trial sample a fresh uniform $X$ and set $Y=F(X)$. Draw $s\in[-D,W-1]^{j_0}$ uniformly and set
+\[
+      l=\dig_c(X-As-PH(a,Y)),\qquad r_0=s+Rl .
+\]
+Return $(Y,r_0,l)$ if $r_0\in[0,W-1]^{j_0}$. On exhaustion use the last $X,Y$ and recompute with $s=0$, which always works. A uniform integer in a non-power-of-two interval can use rejection from the next power of two, capped at $2\lambda$ tries per entry with fallback zero. This adds only a negligible statistical term.
+
+Equation~\eqref{eq:index} always recovers the chosen $X$ since $G_c l=X-As-PH(a,Y)$. The support guarantee in~\eqref{eq:loss} is exact even in the fallbacks. Repeated queries give the identical core.
+
+\newpage
+\section{Security reduction}\label{sec:proof}
+\head{Theorem} Assume decisional LWE for dimension $n$, modulus $q$ and error $\chi$ with uniform secret and polynomially many samples. For the collision argument below require $(2B(j_0+m_c+2\lambda)+1)W/q\le1/2$. Suppose $\epsilon_*$ is negligible and $\ell>0$. Then the family satisfies Section 1 in the classical ROM. We take $n\ge\lambda$ and polynomially bounded dimensions and bit lengths in the security theorem.
+
+\head{Short-secret LWE} The normal form of Applebaum et al.~\cite{ACPS} applies directly. From initial uniform sample columns take an invertible $n\times n$ matrix $U$ modulo $q$, selecting independent columns modulo two. With $n+2\lambda$ columns, rank failure costs at most $2^{-2\lambda}$. For initial responses $b_0=U^\top s+e_0$, transform each fresh $(a,b)$ into $(-U^{-1}a,b-b_0^\top U^{-1}a)$. These are LWE samples with secret $e_0$ and fresh errors, or independent uniform samples in the random case.
+
+\head{Removing the hidden coins} Answer the private tape and error functions with lazy random coins, consistent at repeated inputs. The change is detectable only by hitting a secret-prefixed address. For $Q_H$ public oracle queries this costs at most $2Q_H 2^{-2\lambda}$. Reductions can set the public expansion entry before revealing its fresh seed, with prequery cost at most $Q_H2^{-2\lambda}$. These steps are proof simulations. The genuine algorithms do not program any oracle.
+
+\head{Joint pseudorandomness} We claim that all $B_j$ and the function $F$ can together be replaced by independent uniforms, still giving out the public $A_j$ and $V$ oracles. We can even give the reduction's client access to the $F$ table. Switch one row $i$ at a time. Put $d_{ji}=(D_j)_{ii}$. In the targeted row,
+\[
+              (B_j)_{i,:}=T_{i,:}(A_j-d_{ji}G)+(E_j)_{i,:}.
+\]
+Use a block of $m$ LWE sample columns $Q_j$ and set $A_j=Q_j+d_{ji}G$. Use their responses as row $i$ of $B_j$. On the first request involving $X$, take $h$ new sample columns as $V(X)$ and their responses as row $i$ of $F(X)$. The table is filled even if the request initially needs only $V$. Other rows can be sampled using known secrets or independently uniform entries. Each shifted matrix is uniform, and the same challenge secret is used across all levels and all indices. This proves the switch with $L$ scalar LWE hybrids. No circular-security assumption is needed.
+
+\head{Uniformity of returned cores} For $Q$ distinct sampler calls there are at most $Q\lambda$ attempted indices. Replacing random-function replies on these trials by independent uniform $Y$ costs at most $\binom{Q\lambda}{2}/q^n$ for repeated indices. Here $F$ is internal. For fixed $Y$, $(X,s)\leftrightarrow(l,s)$ is bijective because $b_c^{g_c}=q$. Since $0\le Rl\le D$ coordinatewise, every allowed $(l,r_0)$ corresponds to exactly one accepted pair. The success probability is $(W/(W+D))^{j_0}\ge1/2$, independently of $Y$. Therefore the accepted core is uniform and exhaustion costs at most $Q2^{-\lambda}$. Cache answers by $a$. Reversing the public matrix switch with ordinary cores proves indistinguishability.
+
+\head{Ordinary tags} For any fixed keys, oracles and label, sample one trial with $X,Y$ independent uniform. Before acceptance, $Y-F(X)$ is uniform even for the real fixed function $F$. Conditional on acceptance, the core is uniform by the bijection above. A uniform core therefore fails the injectivity test with probability at most $2\epsilon_*$.
+
+\newpage
+\section{Why a fresh bad tag is infeasible}\label{sec:eva}
+\head{Eliminate the membership oracle} Reply one on exact pairs already issued by the sampler and zero on all other pairs. Record the latter queries and the final output if fresh at that time. A first incorrect reply would already give a recorded non-injective tag, since every special tag has a strictly smaller image. Therefore it suffices to bound the probability that any recorded tag is outside the injective set. A tag is judged at the time of recording, even if the adversary requests a special core for its label later.
+
+Each recorded event can be checked efficiently using just $F$ and the test in Section~\ref{sec:inv}. Thus the joint hybrid of Section~\ref{sec:proof} applies. We now reason in the world with a uniformly random hidden table $F$. No value of this table is revealed by the public $V$ oracle.
+
+\head{New index} Consider a recorded candidate whose index $X$ has never occurred in a sampler trial. The value $F(X)$ is independent uniform given the visible transcript. Previous recorded candidates have supplied no information about their tests. The chance of failure of the injectivity test is at most $\epsilon_*$, even for an adaptively chosen $Y$. With $Q_I$ membership queries this contributes at most $(Q_I+1)\epsilon_*$.
+
+\head{Discarded index} We may first couple all attempted sampler values to independent uniform values, charging the index collision and exhaustion terms from Section~\ref{sec:proof}. Each failed trial uses independent coins. Conditioned on rejection its $X$ may be biased. To bound a hit, fix the other trials and run the adversary with this trial forced to reject, suppressing its contents. The rejected trial makes no public change to the already fixed random oracles. A candidate in this run is independent of the trial's $X$. Requiring actual rejection as well can only decrease the joint hit probability, at most $q^{-n}$. A union bound contributes at most $(Q_I+1)Q\lambda/q^n$.
+
+\head{Issued index} Reusing the index of a returned core in a different pair gives a collision in~\eqref{eq:index}. This event is publicly testable. In the independent-trial experiment we can therefore generate ordinary cores directly. For $Q_D$ distinct digest inputs, including verification, a collision on distinct $(a,Y)$ costs at most $\binom{Q_D}{2}2^{-2\lambda}$. Otherwise a collision gives a nonzero integer vector $v_0$ of length $k_0=j_0+m_c+2\lambda$, with $\|v_0\|_\infty\le W$, in the modular kernel of $[A\mid A'\mid P]$.
+
+Once cores are uniform, no other part of the simulation needs $R$. We may replace this matrix by a uniform one and embed its public blocks in the seed expansion. Indeed, for one column $r$ of $R$, the distance of $(A,Ar)$ from independent uniforms is at most
+\[
+     \tfrac12\left(q^n b_c^{-j_0}+\sum_{i=1}^{\log_2 b_c-1}2^{-i(j_0-n)}\right)^{1/2}.
+\]
+For two independent copies of one column of $R$, equality costs $b_c^{-j_0}$. A nonzero difference with minimum 2-adic valuation $i$ occurs with probability at most $2^{-ij_0}$ and collides with probability $(2^i/q)^n$. The bound follows by Cauchy--Schwarz on the conditional collision probability. Sum it over the $m_c$ columns.
+
+Finally, given uniform sample matrix $U$ and response vector $b_0$, find the collision using only $U$. Test $|b_0^\top v_0|_q\le Bk_0W$. True LWE always passes on success. Uniform responses pass with probability at most $(2Bk_0+1)W/q\le1/2$ by the subgroup bound. The advantage is at least half the kernel-finding probability. This proves collision resistance from the same LWE assumption and completes evasiveness.
+
+\newpage
+\section{Parameters and efficiency}\label{sec:cost}
+\head{An asymptotic instantiation} Set $n=\lambda$, $s=\lceil\log_2 n\rceil$, $w=16s$, $g=16$, $g_c=4$, $B\le n$, $r=6s$, $u=5s$, $v=7s$. For $h=1$ use $L=t=3n$ and $k=\lfloor5n/2\rfloor$. Then $q=\Theta(n^{16})$, $N=O(n^7)$ and $J=O(1)$. Equation~\eqref{eq:scalar} gives $\beta_1=O(n^{-3})$, so $\epsilon_*$ is negligible. The chameleon hash has $W=O(n^{10})$ and its collision test has constant gap for large $n$. Consequently
+\[
+  \log_2|\mathcal D|=15ns+O(s),\qquad \log_2|\rng|=38ns,\qquad
+  \ell\ge 4ns-O(n).
+\]
+The relative loss is asymptotically at least $4/15$ and the expansion tends to $38/15$. The modulus is polynomial, with a large exponent. The claim assumes LWE at these parameters.
+
+One may instead set $h=\max(2,\lfloor s/4\rfloor)$, $t=\lceil 3n/h\rceil$, $k=\lfloor 5n/(2h)\rfloor$. Now $N=O(hn^7)$ and $C=O(n^{1/4}\sqrt h)$. The base in~\eqref{eq:block} is $O(n^{-5/2}h^2)$, so $\epsilon_*$ remains negligible. The same limiting expansion and loss lower bound follow since $L\log_2 J=O(n\log h)$. Larger blocks reduce the number of tree operations. They increase core length and require LLL in dimension $2h$.
+
+\head{Storage} Including the public seed and using fixed-length packing, sizes in bits are
+\begin{align*}
+ |\ek|&=2\lambda+w(nm_c+dLm),\\
+ |c|&=wLh+j_0\log_2 W+nw,\\
+ |\ik|&\le 4\lambda+wnm_c+nL\lceil\log_2(2B+1)\rceil,\\
+ |\tk|&\le 6\lambda+nL\lceil\log_2(2B+1)\rceil+j_0m_c\log_2 b_c .
+\end{align*}
+These counts exclude the public parameter description, the auxiliary string, and the optional cache of expanded oracle matrices. The standalone inversion key includes a copy of the public seed and $A'$, which can be shared. The scalar evaluation key is $O(n^2\log^2 n)$ bits and its core is $O(n\log n)$ bits.
+
+\head{Work} With ordinary dense arithmetic, the pruned tree takes at most
+\begin{equation}
+                 nm(t-1)+Lmd                                   \label{eq:ops}
+\end{equation}
+modular multiply-adds. There are also $tnh+Lh$ leaf multiply-adds, digit decompositions, code evaluation, and the tag hash. Simple key generation costs $O(dLnm+n j_0 m_c)$ operations. Evaluating a tag index costs $O(n(j_0+m_c+\lambda))$ operations plus hashing. Each sampler trial additionally costs $O(Lnh+j_0m_c)$, with at most $\lambda$ trials and one fallback.
+
+For fixed or logarithmic $h$, one can batch all upper products at a level into one matrix product. If square matrices of dimension $n$ can be multiplied in $O(n^\omega)$ operations, this gives $\widetilde O(n^\omega)$ evaluation and setup work. Integer products with reduction modulo $2^w$ suffice. Inversion takes $\widetilde O(n^2)$ bit operations with schoolbook interpolation, the floor-sum method or polynomial-time LLL on $O(\log n)$ dimensions. It does not evaluate the tree again.
+
+\newpage
+\section{Faster evaluation by sharing the lower levels}\label{sec:fast}
+At the bottom of the tree each upper vector is a linear function of just $h$ integers. Computing a dense matrix product separately at each node wastes this structure. We keep the first $s_0$ levels linear by decomposing the \emph{coefficients} of the common map. After those levels we return to decomposing the actual vectors. This changes the public function.
+
+\head{Optional truncation} Fix $0\le\tau<w$, set $b=2^{\lceil(w-\tau)/g\rceil}$, and multiply the corresponding gadget in~\eqref{eq:key} by $2^\tau$. Use the digits of $\lfloor x/2^\tau\rfloor$, denoted by $\mathsf{P}(x)$, columnwise on matrices. Write $\Delta(x)=x-G\mathsf{P}(x)$, with entries in $[0,2^\tau-1]$. This change applies only to the tree. For node coefficients $r'$ replacing $r$ in both~\eqref{eq:node} and~\eqref{eq:select}, the extra term on the right of~\eqref{eq:select} is
+\[
+                  D_j T (x_1-x_0-G r') .
+\]
+At ordinary nodes take $r'=\mathsf{P}(x_1-x_0)$. The one-step error is bounded by $E=B[m(b-1)+n(2^\tau-1)]$. The LWE proof allows any fixed public gadget shift.
+
+\head{Shared products} Let $S=2^{s_0}$ divide $t$. Split each entry of $a_i$ into $f=\lceil r/\eta\rceil$ chunks of $\eta$ bits, zero-padding the last. Stack the chunks by significance in $z_i$ and put $U_0=[V\mid 2^\eta V\mid\cdots\mid 2^{(f-1)\eta}V]$, so that $U_0 z_i=Va_i$. For $l=1,\ldots,s_0$ with $j=d-l+1$, compute once per tag
+\[
+ P_l=\mathsf{P}(U_{l-1}),\qquad W_l=A_jP_l,\qquad U_l=[U_{l-1}-W_l\mid W_l].
+\]
+At each such node let $z_L,z_R$ concatenate its left and right leaf chunk vectors. Use $r'=P_l(z_R-z_L)$ in~\eqref{eq:node}. The upper output is exactly $U_l\binom{z_L}{z_R}$ by expansion. Only the upper outputs at level $s_0$ need to be formed. Compute the lower rows along their selected paths as before.
+
+\head{Error bound} The extra residual inside the parentheses above equals $\Delta(U_{l-1})(z_R-z_L)$ modulo $q$. Each path at level $l$ therefore adds at most $E\,hf2^{l-1}(2^\eta-1)$. In~\eqref{eq:bound} replace $dm(b-1)B$ by
+\[
+                 E\,[d-s_0+hf(S-1)(2^\eta-1)] .
+\]
+No other proof changes. The test and loss must use this modified $N$.
+
+\head{Work} Including the leaves, the following bounds the number of modular multiply-adds, excluding coding, index generation, and digit extraction.
+\[
+ nm\big[hf(S-1)+t/S-1\big]+Lmd+s_0mLf/2+nLf+Lh .
+\]
+The terms count shared and ordinary upper products, lower rows, node coefficients, subtree upper outputs, and leaf lower rows. For the scalar family of Section~\ref{sec:cost} take $\tau=0$, $\eta=3s$, $s_0=\lfloor (\log_2 n)/2\rfloor$ and round $t$ up to a multiple of $S$. The tree error is $O(n^{13/2})$, so $N=O(n^7)$ and the limiting rates are unchanged. Work is $\widetilde O(n^{5/2})$ even with schoolbook multiplication. Partitioning the tall products into blocks of side $\Theta(\sqrt n)$ also gives $\widetilde O(n^{1+\omega/2})$ work.
+
+\newpage
+\section{Comparison and numerical checks}
+\head{What is being compared} In Hofheinz--Host\'akov\'a--Kastner--Klein--\"Unal~\cite[Sec.~4]{HH}, the evaluation key stores a dual-GSW ciphertext for each of $\lambda$ PRF key bits. Evaluation homomorphically computes the tag predicate. Their $\lambda$ matrices of shape $m_{\rm HH}\times(m_{\rm HH}\lceil\log_2 q_{\rm HH}\rceil)$ take $\Omega(\lambda n^2)$ bits since $m_{\rm HH}\ge n$. Here we rely on random-oracle samples and store $d$ matrices for public diagonal projections, giving a quadratic dependence up to logarithmic factors. This comparison changes the model. Their core takes only $\lambda$ bits. Ours takes $\Theta(n\log n)$ bits for $h=1$. We infer neither a wall-clock speedup nor a selective-opening CCA theorem.
+
+\head{Fixed-dimension comparison} A direct baseline in the same model uses one matrix pair~\eqref{eq:key} per block with $D$ equal to its indicator. Apply each selector to its leaf and zero, then sum. Its masked lower matrices require $tLmw$ bits and the tree requires $dLmw$. Its worst-case noise term is $tm(b-1)B$ because it sums all errors. This baseline compares storage and operations at identical dimensions. It does not assert identical security bounds or compare against a published implementation.
+
+\head{Illustrative dimensions} Use $n=1024$, $\lambda=128$, $L=3072$, $B=128$, $w=128$, $g=3$, $g_c=4$, $u=48$, $v=65$. Here $m=3072$, $b=2^{43}$, $j_0=4352$ and $\log_2 W=90$. We count $\ek$ in MiB rounded to the nearest MiB, and the input, output and core in bytes. Loss is a lower bound in bits. The final column is the upper bound~\eqref{eq:ops} in billions of multiply-adds.
+
+\begin{center}
+\small
+\begin{tabular}{@{}rrrrrrrrrr@{}}
+\toprule
+$h$ & $k$ & $r$ & $d$ & Key MiB & Core & Input & Output & Loss (bits) & Work ($10^9$)\\
+\midrule
+1 & 3008 & 46 & 12 & 1,792 & 114,496 & 17,296 & 34,432 & 47,823 & 9.77\\
+4 & 752 & 41 & 10 & 1,504 & 261,952 & 15,416 & 34,432 & 33,466 & 2.51\\
+8 & 372 & 35 & 9 & 1,360 & 458,560 & 13,020 & 34,432 & 14,298 & 1.29\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the first row the direct selector table occupies 432 GiB. The tree's selector table occupies 1.6875 GiB, a factor of 256 smaller. Both need a further 64 MiB for $A'$ and 32 bytes for the seed. In the last row $t=384$. Compared with the scalar row, grouping reduces tree work by about $7.6\times$ and increases the core by about $4\times$.
+
+The respective bounds on $\epsilon_*$ are $2^{-418}$, $2^{-323}$ and $2^{-284}$. These bound only failure for an independent uniform block matrix. They exclude LWE advantages, hybrid losses, and oracle terms. In particular, $n=1024$ with a 128-bit modulus and this noise bound is \emph{not} a recommendation for 128-bit security. We have no concrete hardness estimate at these parameters.
+
+\head{Accelerated scalar row} Keep the first row's dimensions and take $\tau=32$, $s_0=4$, $\eta=8$. Then $S=16$, $f=6$ and $b=2^{32}$. With the leaf products included on both sides, the work bound falls from $9.777$ to $1.129$ billion multiply-adds, a factor of $8.66$. Both have $J=7$ and the same guaranteed loss. The new uniform failure bound is $2^{-410}$. Alternatively, keeping the original tree with $g=2$, $\tau=42$ gives a 1,216 MiB key, 48,506 bits of loss and a bound of $6.519$ billion multiply-adds including leaves.
+
+\head{Exhaustive small example} The accompanying Python program uses a deliberately insecure $n=1$, $t=k=4$, $h=1$, $p=16$ example. It represents the input by all four evaluation symbols, a bijective change of basis at full rate. On its chosen passing branch, all 65,536 inputs invert correctly. The special image contains 272 points. With $\tau=12$ and one or two shared levels ($\eta=2$), all inputs again invert and each special image has 513 points. The common bound is 20,736. These checks cover only this example.
+
+\newpage
+\section{Scope and references}
+\head{Scope} The lossy branch property is an unconditional bound on image size for generated keys. It does not supply an algorithm for opening a particular output to a chosen input. The evasiveness adversary gets an exact lossy-tag membership oracle. The games omit inversion queries and exposure of the inversion key. Evasiveness concerns fresh tags. In a forwarding construction, modifying a ciphertext while retaining the same tag still requires a separate argument.
+
+\head{Why the random oracle matters} Each new public index supplies independent LWE sample columns, even when the adversary requests the index before requesting any tag. The hidden table can therefore be switched jointly with the evaluation matrices. Merely substituting a public concrete hash does not give the same proof. The code uses SHAKE256 to illustrate the algorithms. It is not a cryptographic implementation.
+
+\head{Design context} Earlier LWE ABM-LTF constructions use homomorphic evaluation of a weak PRF~\cite{BL} or computations on lattice trapdoors~\cite{LSSS}. Our selectors still use lattice homomorphism, but they process public input blocks directly. The tag sampler solves a preimage equation without oracle programming. We make no priority claim for the combination.
+
+\begingroup\small
+\renewcommand{\refname}{References}
+\begin{thebibliography}{LSSS17}
+\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+\bibitem[H]{H} D. Hofheinz. All-But-Many Lossy Trapdoor Functions. EUROCRYPT 2012. \ep{2011/230}.
+\bibitem[HH]{HH} D. Hofheinz, K. Host\'akov\'a, J. Kastner, K. Klein, A. \"Unal. Compact Selective Opening Security from LWE. PKC 2024. \ep{2023/864}.
+\bibitem[HAO]{HAO} R. Hiromasa, M. Abe, T. Okamoto. \href{https://security-kouza.github.io/paper/PKC2015_hiromasa.pdf}{Packing Messages and Optimizing Bootstrapping in GSW-FHE}. PKC 2015.
+\bibitem[CM]{CM} I. Chillotti, N. Gama, M. Georgieva, M. Izabachène. TFHE: Fast Fully Homomorphic Encryption Over the Torus. \ep{2018/421}.
+\bibitem[RS]{RS} I. S. Reed, G. Solomon. \href{https://doi.org/10.1137/0108018}{Polynomial Codes Over Certain Finite Fields}. J. Soc. Indust. Appl. Math. 8, 1960.
+\bibitem[LLL]{LLL} A. K. Lenstra, H. W. Lenstra, Jr., L. Lov\'asz. \href{https://doi.org/10.1007/BF01457454}{Factoring Polynomials with Rational Coefficients}. Math. Ann. 261, 1982.
+\bibitem[Babai]{Babai} L. Babai. \href{https://doi.org/10.1007/BF02579403}{On Lov\'asz' Lattice Reduction and the Nearest Lattice Point Problem}. Combinatorica 6, 1986.
+\bibitem[MP]{MP} D. Micciancio, C. Peikert. Trapdoors for Lattices: Simpler, Tighter, Faster, Smaller. EUROCRYPT 2012. \ep{2011/501}.
+\bibitem[ACPS]{ACPS} B. Applebaum, D. Cash, C. Peikert, A. Sahai. \href{https://web.cs.ucla.edu/~sahai/work/web/2009\%20Publications/ACPS09.pdf}{Fast Cryptographic Primitives and Circular-Secure Encryption Based on Hard Learning Problems}. CRYPTO 2009.
+\bibitem[BL]{BL} X. Boyen, Q. Li. All-But-Many Lossy Trapdoor Functions from Lattices and Applications. \ep{2017/532}.
+\bibitem[LSSS]{LSSS} B. Libert, A. Sakzad, D. Stehl\'e, R. Steinfeld. All-But-Many Lossy Trapdoor Functions and Selective Opening Chosen-Ciphertext Security from LWE. \ep{2017/876}.
+\end{thebibliography}
+\endgroup
+\end{document}
