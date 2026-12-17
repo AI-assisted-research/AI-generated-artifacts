@@ -1,0 +1,146 @@
+name = "CDHDLog"
+version = "0.1.0"
+defaultTargets = ["MainResult"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.35.0"
+
+# Build only the main result and its transitive imports by default.
+[[lean_lib]]
+name = "MainResult"
+srcDir = "Local"
+roots = ["FourConclusion"]
+
+# The sources use flat imports across directories. Each module belongs
+# to the library for its source directory, regardless of its namespace.
+[[lean_lib]]
+name = "LocalModules"
+srcDir = "Local"
+roots = [
+  "AdviceData", "AdvicePrefix", "AdviceSearch", "AdviceTest", "Auxiliary",
+  "ClassOrders", "Derivatives", "Diagonal", "Elementary", "Estimates", "ExtensionPairs",
+  "FourElements", "FourSearch", "FrobeniusIndex", "GeometricTransfer",
+  "PairCoordinates", "PairCount", "PointChange", "PointIdentity", "QuinticDiscriminant",
+  "QuinticExceptions", "QuinticHit", "QuinticSpectrum", "RationalPairs", "Reciprocal",
+  "RootCount", "Sparse", "Stepanov", "ThetaActive", "ThetaAffine", "ThetaAngular",
+  "ThetaArch", "ThetaAverage", "ThetaBalance", "ThetaBasis", "ThetaBound",
+  "ThetaBranches", "ThetaCentral", "ThetaCharacter", "ThetaChart", "ThetaCirculant",
+  "ThetaCommutator", "ThetaComparison", "ThetaComplete", "ThetaConcentration",
+  "ThetaConic", "ThetaConstants", "ThetaContinuity", "ThetaContour", "ThetaCoordinates",
+  "ThetaCosets", "ThetaCount", "ThetaDecay", "ThetaDerivative", "ThetaDescent",
+  "ThetaDimension", "ThetaDivisor", "ThetaEigen", "ThetaEmbedding", "ThetaEnumeration",
+  "ThetaFactor", "ThetaFactorLaw", "ThetaFaithful", "ThetaFibers", "ThetaFixed",
+  "ThetaFrame", "ThetaFrequency", "ThetaGauge", "ThetaGaussPhase", "ThetaGaussSum",
+  "ThetaGaussian", "ThetaGeneric", "ThetaGlobal", "ThetaHalf", "ThetaHeight",
+  "ThetaIntegral", "ThetaInterpolation", "ThetaKernel", "ThetaKummer", "ThetaLabels",
+  "ThetaLevel", "ThetaLinearForms", "ThetaLines", "ThetaMean", "ThetaMeet",
+  "ThetaMetric", "ThetaMinimum", "ThetaModulo", "ThetaMonomials", "ThetaNormal",
+  "ThetaNull", "ThetaNullSigns", "ThetaOrbit", "ThetaOrdinate", "ThetaOrdinateQuotient",
+  "ThetaOrthogonal", "ThetaPairRank", "ThetaPairSigns", "ThetaPairTiles", "ThetaPairs",
+  "ThetaParallelogram", "ThetaParameter", "ThetaParity", "ThetaPhase", "ThetaPlaces",
+  "ThetaPlane", "ThetaPolarize", "ThetaPrimeModel", "ThetaPrincipalUnits",
+  "ThetaProjection", "ThetaProportional", "ThetaProportions", "ThetaQuadrics",
+  "ThetaQuintic", "ThetaQuotient", "ThetaRank", "ThetaRational", "ThetaRatios",
+  "ThetaRealize", "ThetaReduced", "ThetaRelation", "ThetaRescale", "ThetaResidue",
+  "ThetaRotation", "ThetaRotationLaw", "ThetaSamples", "ThetaSecant", "ThetaSeed",
+  "ThetaSemilinear", "ThetaSeries", "ThetaSign", "ThetaSize", "ThetaSpectrum",
+  "ThetaSplit", "ThetaSquares", "ThetaSums", "ThetaSupport", "ThetaTangent",
+  "ThetaTiles", "ThetaTorsion", "ThetaTrace", "ThetaTraceForm", "ThetaTraceUnit",
+  "ThetaTraceValue", "ThetaTransfer", "ThetaTranslation", "ThetaTrivialize",
+  "ThetaTwoTorsion", "ThetaUnfold", "ThetaWalsh", "TorusKernel", "UniformReduction",
+]
+
+[[lean_lib]]
+name = "PapersCDHDLogModules"
+srcDir = "Papers/CDHDLog"
+roots = [
+  "Abundance", "Access", "Addition", "Advice", "AffineBase", "AffineLaw",
+  "Amplification", "Analytics", "Arrange", "BezoutCode", "BinaryLoop", "BoostBucket",
+  "Bridge", "Budget", "CRT", "CRTBody", "CRTKeep", "CRTLoop", "CRTSteps", "CRTValue",
+  "Candidates", "CheckedAnswer", "Circuits", "ClearProjection", "Clock", "CompareClass",
+  "CompareLabel", "CompareList", "Concentration", "Consequences", "Contour",
+  "ControlCode", "Countdown", "Cover", "CurveCode", "Curves", "Decisions", "Decode",
+  "Deletion", "Density", "Dispatch", "Distinct", "DivStep", "EffectLoop", "EncodeLabel",
+  "EulerCode", "Eventual", "Exhaustion", "FactorFlag", "FieldCode", "FinalValue",
+  "FiniteTrials", "ForwardProof", "Fractional", "Fragments", "Framed",
+  "FramedCountdown", "Frequencies", "FullAdder", "GeneratorFrame", "GeneratorInputs",
+  "Generators", "Geometry", "Greedy", "GroupBoost", "GroupCandidate", "GroupElection",
+  "GroupFamily", "GroupForward", "GroupLevel", "GroupReverse", "GroupScale",
+  "GroupWires", "HiddenPoint", "HiddenProjection", "HiddenTapes", "High", "Implicit",
+  "Increment", "Integrated", "Kernel", "KernelBounds", "LabelAccess", "LabelOps",
+  "LabelScale", "Laplace", "LaplaceDecay", "LogDisk", "Low", "MachineCode",
+  "MachineProof", "MainReduction", "Mangoldt", "Mass", "MassAtoms", "MassFourier",
+  "MassParameters", "MassProducts", "ModStep", "ModularPower", "Modulo", "Moment",
+  "Nonsquare", "Normalization", "OddWord", "Oracle", "OrderInputs", "OrderMachine",
+  "OrderTail", "OrderTest", "Orders", "ParseFields", "PickOrder", "PlainNet",
+  "PointAux", "PointFinish", "PointStart", "Pole", "PolynomialCode",
+  "PolynomialDivision", "PowBase", "PowerCode", "Powers", "Prepare", "PreparedRecovery",
+  "PresentationAudit", "Primorial", "Psi", "PublicBank", "PublicCandidate",
+  "PublicControl", "PublicExpr", "PublicField", "PublicProjection", "PublicRoot",
+  "PublicUnary", "PublicUpdate", "Quadratic", "Quotient", "Rates", "Ratio", "RawOutput",
+  "ReadAdvice", "Recovery", "Reframe", "Registers", "ResidueMachine", "ReusablePower",
+  "Reverse", "RootBank", "RootBits", "RootMachine", "RootParams", "RootPoint",
+  "RootSchedule", "RootState", "Roots", "Rotate", "RunAll", "RunNonzero", "RunPublic",
+  "Sampling", "ScalarCode", "Scaling", "ScanLayout", "ScanLoop", "ScanStep",
+  "ScheduledRecovery", "Scheduler", "SchedulerSound", "Selection", "Separation",
+  "Shift", "SinglePrime", "Smoothed", "SquareFlag", "StackCode", "StackFlow",
+  "StackMoves", "SubSteps", "SubgroupTest", "Substitution", "Subtraction", "Traces",
+  "TrialCommand", "TrialCounts", "TrialDivision", "TrialLoad", "TrialMultiplier",
+  "TrialPass", "TrialSearch", "TrialStream", "Tuples", "VectorCode", "Vertical",
+  "VoteWires", "Windows", "WireAverage", "WireBank", "WireBits", "WireCalls",
+  "WireCells", "WireCompile", "WireControl", "WireFamily", "WireFrame", "WireInput",
+  "WireLoop", "WireOperands", "WirePorts", "WireScalar", "WireSingle", "WireStart",
+  "WireStep", "WireSubstitute", "WireWords", "WordFold", "WordMul", "WordStack",
+  "ZetaGrowth",
+]
+
+[[lean_lib]]
+name = "PapersCantorModules"
+srcDir = "Papers/Cantor"
+roots = [
+  "CantorCompile", "CantorLaw", "CantorLoop", "CantorMachine", "CantorPrep", "CantorTotal",
+  "ClassCoordinates", "Composition", "IdealBar", "IdealBasis", "IdealClass",
+  "IdealComposition", "IdealNorm", "IdealReduce", "IdealUnique", "PairIdeal",
+  "PairReduction", "QuinticDedekind", "QuinticLaw", "QuinticRing",
+]
+
+[[lean_lib]]
+name = "PapersDeligne1969Modules"
+srcDir = "Papers/Deligne1969"
+roots = [
+  "ComplexQuotient", "ComplexTorus", "PeriodAction", "PeriodBasis", "TorusMaps",
+]
+
+[[lean_lib]]
+name = "PapersLenstraPilaPomeranceModules"
+srcDir = "Papers/LenstraPilaPomerance"
+roots = [
+  "CMElement", "CMEmbedding", "CMMatrix", "CMOrientation", "CMPlace", "CMPositive",
+  "CMRoots", "CMTrace", "ComplexPairs", "ModelTransfer", "OddQuartic", "Orbit",
+  "PadicPairs", "PointTransfer", "Polarization", "PoweredField", "PoweredMatrix", "Quartet",
+  "Realization", "RiemannForm", "WeilExceptions", "WeilQuartic", "WeilReduction",
+  "WittEmbedding", "WittOrientation", "WittTwist", "WittValuation",
+]
+
+[[lean_lib]]
+name = "PapersLidlNiederreiterModules"
+srcDir = "Papers/LidlNiederreiter"
+roots = [
+  "Character",
+]
+
+[[lean_lib]]
+name = "PapersNonuniformModules"
+srcDir = "Papers/Nonuniform"
+roots = [
+  "Instantiate", "Nonuniform", "Transfer",
+]
+
+[[lean_lib]]
+name = "PapersPohligHellmanModules"
+srcDir = "Papers/PohligHellman"
+roots = [
+  "Projection",
+]
